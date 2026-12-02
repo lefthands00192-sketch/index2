@@ -62,6 +62,29 @@
   frame.src = WEBAPP_URL;
   // 웹앱이 다 뜨면 기다림 화면을 걷어 냄
   frame.addEventListener('load', () => { wait.classList.add('gone'); setTimeout(() => wait.remove(), 400); });
+  // ---------- 웹앱이 맡기는 저장소 (아이폰·아이패드용) ----------
+  //  아이폰·아이패드는 감싼 웹앱 안에 아무것도 저장하지 못해서, 웹앱이 이 페이지에 메시지로 맡겨요.
+  //  이 페이지(github.io)의 저장소는 브라우저가 기억해 주므로 다음에 열 때 돌려줄 수 있어요.
+  //   · 앱스스크립트 화면(…googleusercontent.com)에서 온 메시지만 받음
+  //   · 정해진 세 가지(로그인 확인표·아이디 저장 설정·테마)만 저장
+  const STORE_KEYS = ['att_token', 'att_login_pref', 'att_theme'];
+  const PREFIX = 'att_wrap:';                                   // 이 페이지의 다른 저장값과 섞이지 않게
+  window.addEventListener('message', e => {
+    if (!/^https:\/\/[a-z0-9-]+\.googleusercontent\.com$/.test(e.origin)) return;
+    const d = e.data;
+    if (!d || d.ns !== 'att-store') return;
+    try {
+      if (d.op === 'set' && d.data && STORE_KEYS.includes(d.data.k)) {
+        if (d.data.v == null) localStorage.removeItem(PREFIX + d.data.k);
+        else localStorage.setItem(PREFIX + d.data.k, String(d.data.v).slice(0, 4000));
+      } else if (d.op === 'get') {
+        const out = {};
+        STORE_KEYS.forEach(k => { const v = localStorage.getItem(PREFIX + k); if (v != null) out[k] = v; });
+        e.source.postMessage({ ns: 'att-store', op: 'reply', id: d.id, data: out }, e.origin);
+      }
+    } catch (err) {}
+  });
+
   // 15초가 지나도 안 뜨면 '바로 열기' 안내
   setTimeout(() => { const s = document.getElementById('slow'); if (s) s.style.display = 'block'; }, 15000);
 </script>
